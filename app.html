@@ -1,0 +1,671 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>OrçaFácil Pro — Gerador de Orçamentos e Recibos</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <style>
+    body { font-family: 'Inter', sans-serif; background-color: #f1f5f9; }
+    #documento-pdf {
+      background: #ffffff;
+      color: #0f172a;
+      width: 794px;
+      min-height: 1080px;
+      padding: 42px;
+      box-sizing: border-box;
+    }
+    .preview-wrapper {
+      overflow-x: auto;
+      -webkit-overflow-scrolling: touch;
+    }
+  </style>
+</head>
+<body class="text-slate-800 pb-12">
+
+  <!-- Barra Superior -->
+  <header class="bg-slate-900 text-white py-3.5 px-4 sm:px-6 shadow-md sticky top-0 z-30">
+    <div class="max-w-6xl mx-auto flex flex-wrap items-center justify-between gap-3">
+      <div class="flex items-center gap-2.5">
+        <div class="bg-emerald-500 text-slate-950 font-extrabold px-2.5 py-1 rounded-lg text-base">OF</div>
+        <div>
+          <h1 class="font-bold text-base sm:text-lg leading-tight">OrçaFácil <span class="text-emerald-400">Pro</span></h1>
+          <p class="text-[11px] text-slate-400 hidden sm:block">Texto Livre • Ajuste Rápido • PDF Profissional</p>
+        </div>
+      </div>
+      <div class="flex items-center gap-2">
+        <button onclick="salvarDadosEmpresa()" class="bg-slate-800 hover:bg-slate-700 text-xs font-medium px-3 py-2 rounded-lg border border-slate-700 transition">
+          💾 Salvar Meus Dados
+        </button>
+        <button onclick="gerarPDF()" class="bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold text-xs sm:text-sm px-3.5 py-2 rounded-lg shadow transition">
+          📄 Baixar PDF
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main class="max-w-6xl mx-auto p-4 sm:p-6 grid grid-cols-1 lg:grid-cols-12 gap-6">
+
+    <!-- Coluna Esquerda: Texto Livre + Ajustes -->
+    <section class="lg:col-span-5 space-y-4">
+
+      <!-- 0. Texto Livre -->
+      <div class="bg-slate-900 text-white p-4 sm:p-5 rounded-xl shadow-lg border border-slate-800 space-y-3">
+        <div class="flex items-center justify-between">
+          <span class="text-xs font-extrabold uppercase tracking-wider text-emerald-400">⚡ Escreva de Qualquer Formato</span>
+          <span id="status-texto" class="text-xs text-emerald-300 font-semibold hidden">✓ Montado!</span>
+        </div>
+
+        <p class="text-xs text-slate-300 leading-relaxed">
+          Digite ou cole como preferir. O sistema separa cliente, telefone, itens, quantidades, valores, desconto, prazo e observações, e você ajusta qualquer campo abaixo:
+        </p>
+
+        <textarea id="texto-livre" rows="4" placeholder="Ex: cliente bruno costa 51999887766 troca de disjuntor 180, 2 tomadas de 45 cada, cabo 110, desconto 20, prazo 10 dias, obs: garantia de 90 dias" class="w-full px-3 py-2.5 text-sm bg-slate-800 text-white border border-slate-700 rounded-lg focus:ring-2 focus:ring-emerald-500 outline-none placeholder:text-slate-500"></textarea>
+
+        <div class="flex flex-wrap gap-2">
+          <button type="button" onclick="interpretarTextoLivre()" class="flex-1 bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-extrabold text-sm py-2.5 px-4 rounded-lg transition">
+            ✨ Montar Orçamento
+          </button>
+          <button type="button" onclick="preencherExemplo()" class="bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-semibold py-2.5 px-3 rounded-lg border border-slate-700 transition">
+            Exemplo
+          </button>
+        </div>
+      </div>
+
+      <!-- 1. Tipo e Cor -->
+      <div class="bg-white p-4 sm:p-5 rounded-xl shadow-sm border border-slate-200 space-y-4">
+        <div class="flex items-center justify-between">
+          <span class="text-xs font-bold uppercase tracking-wider text-slate-400">1. Documento e Estilo</span>
+          <span id="status-salvo" class="text-xs text-emerald-600 font-semibold hidden">✓ Dados salvos!</span>
+        </div>
+
+        <div class="grid grid-cols-2 gap-2">
+          <button type="button" id="btn-orcamento" onclick="setTipoDoc('ORÇAMENTO')" class="py-2.5 px-3 rounded-lg font-semibold text-sm bg-slate-900 text-white transition">
+            Orçamento
+          </button>
+          <button type="button" id="btn-recibo" onclick="setTipoDoc('RECIBO DE PAGAMENTO')" class="py-2.5 px-3 rounded-lg font-semibold text-sm bg-slate-100 text-slate-600 hover:bg-slate-200 transition">
+            Recibo
+          </button>
+        </div>
+
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">Número</label>
+            <input type="text" id="doc-numero" value="#001" oninput="atualizarPreview()" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg focus:ring-2 focus:ring-emerald-500 outline-none">
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">Cor da Marca</label>
+            <div class="flex items-center gap-2 pt-1.5">
+              <button type="button" onclick="setCor('#0f172a')" class="w-6 h-6 rounded-full bg-slate-900 ring-2 ring-offset-1 ring-slate-300"></button>
+              <button type="button" onclick="setCor('#059669')" class="w-6 h-6 rounded-full bg-emerald-600"></button>
+              <button type="button" onclick="setCor('#2563eb')" class="w-6 h-6 rounded-full bg-blue-600"></button>
+              <button type="button" onclick="setCor('#b45309')" class="w-6 h-6 rounded-full bg-amber-700"></button>
+              <button type="button" onclick="setCor('#dc2626')" class="w-6 h-6 rounded-full bg-red-600"></button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 2. Dados do Emissor -->
+      <div class="bg-white p-4 sm:p-5 rounded-xl shadow-sm border border-slate-200 space-y-3">
+        <span class="text-xs font-bold uppercase tracking-wider text-slate-400">2. Seus Dados (Ficam Salvos)</span>
+        <div>
+          <label class="block text-xs font-semibold text-slate-600 mb-1">Nome da Empresa ou Profissional</label>
+          <input type="text" id="emissor-nome" placeholder="Ex: Sul Instalações & Serviços" oninput="atualizarPreview()" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg">
+        </div>
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">CPF / CNPJ</label>
+            <input type="text" id="emissor-doc" placeholder="00.000.000/0001-00" oninput="atualizarPreview()" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg">
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">Seu WhatsApp</label>
+            <input type="text" id="emissor-tel" placeholder="(51) 99999-9999" oninput="atualizarPreview()" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg">
+          </div>
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-600 mb-1">Chave Pix (Sai no PDF)</label>
+          <input type="text" id="emissor-pix" placeholder="CPF, CNPJ, E-mail ou Chave Aleatória" oninput="atualizarPreview()" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg">
+        </div>
+        <div class="flex items-center justify-between gap-2">
+          <div class="flex-1">
+            <label class="block text-xs font-semibold text-slate-600 mb-1">Logo (Opcional)</label>
+            <input type="file" id="emissor-logo" accept="image/*" onchange="carregarLogo(event)" class="w-full text-xs text-slate-500 file:mr-2 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-slate-100 file:text-slate-700">
+          </div>
+          <button type="button" onclick="removerLogo()" id="btn-remover-logo" class="text-xs text-red-500 hover:underline hidden mt-4">Remover</button>
+        </div>
+      </div>
+
+      <!-- 3. Cliente e Prazo -->
+      <div class="bg-white p-4 sm:p-5 rounded-xl shadow-sm border border-slate-200 space-y-3">
+        <span class="text-xs font-bold uppercase tracking-wider text-slate-400">3. Cliente e Validade</span>
+        <div>
+          <label class="block text-xs font-semibold text-slate-600 mb-1">Nome do Cliente</label>
+          <input type="text" id="cliente-nome" placeholder="Nome do Cliente" oninput="atualizarPreview()" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg">
+        </div>
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">WhatsApp do Cliente</label>
+            <input type="text" id="cliente-tel" placeholder="(51) 98888-7777" oninput="atualizarPreview()" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg">
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">Validade / Prazo</label>
+            <input type="text" id="doc-validade" value="7 dias" oninput="atualizarPreview()" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg">
+          </div>
+        </div>
+      </div>
+
+      <!-- 4. Itens Ajustáveis -->
+      <div class="bg-white p-4 sm:p-5 rounded-xl shadow-sm border border-slate-200 space-y-3">
+        <div class="flex items-center justify-between">
+          <span class="text-xs font-bold uppercase tracking-wider text-slate-400">4. Itens (Ajuste Manual Livre)</span>
+          <button type="button" onclick="adicionarItem()" class="text-xs font-bold text-emerald-700 bg-emerald-50 hover:bg-emerald-100 px-3 py-1.5 rounded-lg transition">
+            + Item
+          </button>
+        </div>
+
+        <div id="lista-itens-form" class="space-y-3"></div>
+
+        <div class="pt-2 border-t border-slate-100 grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">Desconto (R$)</label>
+            <input type="number" id="doc-desconto" value="0" min="0" step="0.01" oninput="atualizarPreview()" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg">
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">Pagamento</label>
+            <input type="text" id="doc-pagamento" value="Pix / Cartão / Dinheiro" oninput="atualizarPreview()" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg">
+          </div>
+        </div>
+
+        <div>
+          <label class="block text-xs font-semibold text-slate-600 mb-1">Observações / Garantia</label>
+          <textarea id="doc-obs" rows="2" placeholder="Observações, garantia ou condições..." oninput="atualizarPreview()" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg"></textarea>
+        </div>
+      </div>
+
+      <!-- Ações -->
+      <div class="space-y-2.5">
+        <button onclick="gerarPDF()" class="w-full bg-emerald-600 hover:bg-emerald-500 text-white font-bold py-3.5 rounded-xl shadow-lg transition text-base">
+          📄 Baixar PDF Profissional
+        </button>
+        <button onclick="enviarWhatsApp()" class="w-full bg-slate-900 hover:bg-slate-800 text-white font-semibold py-3 rounded-xl shadow transition text-sm">
+          💬 Enviar Resumo no WhatsApp
+        </button>
+      </div>
+
+    </section>
+
+    <!-- Coluna Direita: Preview do PDF -->
+    <section class="lg:col-span-7">
+      <div class="mb-2 flex items-center justify-between">
+        <span class="text-xs font-semibold text-slate-500 uppercase tracking-wider">Pré-visualização do PDF (Folha A4)</span>
+        <span class="text-xs text-slate-400">Atualiza em tempo real</span>
+      </div>
+
+      <div class="preview-wrapper rounded-xl shadow-lg border border-slate-200 bg-white">
+        <div id="documento-pdf">
+
+          <!-- Cabeçalho -->
+          <div id="pdf-header" class="flex justify-between items-start pb-6 border-b-2 border-slate-900">
+            <div class="flex items-center gap-4">
+              <img id="prev-logo" src="" alt="Logo" class="h-16 w-16 object-contain rounded hidden">
+              <div>
+                <h2 id="prev-emissor-nome" class="text-xl font-extrabold text-slate-900">Sua Empresa / Nome</h2>
+                <p id="prev-emissor-doc" class="text-xs text-slate-500 mt-0.5"></p>
+                <p id="prev-emissor-tel" class="text-xs text-slate-500"></p>
+              </div>
+            </div>
+            <div class="text-right">
+              <span id="prev-tipo-badge" class="inline-block px-3 py-1 rounded text-xs font-extrabold tracking-wider text-white bg-slate-900">
+                ORÇAMENTO
+              </span>
+              <p id="prev-numero" class="text-lg font-bold text-slate-800 mt-1">#001</p>
+              <p id="prev-data" class="text-xs text-slate-500"></p>
+            </div>
+          </div>
+
+          <!-- Cliente -->
+          <div class="mt-6 bg-slate-50 p-4 rounded-lg border border-slate-200 flex justify-between items-center">
+            <div>
+              <p class="text-[11px] font-bold uppercase tracking-wider text-slate-400">Cliente:</p>
+              <p id="prev-cliente-nome" class="text-base font-bold text-slate-900 mt-0.5">Nome do Cliente</p>
+              <p id="prev-cliente-tel" class="text-xs text-slate-600"></p>
+            </div>
+            <div class="text-right">
+              <p class="text-[11px] font-bold uppercase tracking-wider text-slate-400">Validade / Prazo:</p>
+              <p id="prev-validade" class="text-sm font-semibold text-slate-800 mt-0.5">7 dias</p>
+            </div>
+          </div>
+
+          <!-- Tabela -->
+          <div class="mt-6">
+            <table class="w-full text-left border-collapse">
+              <thead>
+                <tr id="pdf-table-head" class="bg-slate-900 text-white text-xs uppercase tracking-wider">
+                  <th class="py-2.5 px-3 rounded-tl-lg">Descrição</th>
+                  <th class="py-2.5 px-3 text-center w-16">Qtd</th>
+                  <th class="py-2.5 px-3 text-right w-28">Unitário</th>
+                  <th class="py-2.5 px-3 text-right w-28 rounded-tr-lg">Total</th>
+                </tr>
+              </thead>
+              <tbody id="prev-tabela-itens" class="text-sm divide-y divide-slate-200"></tbody>
+            </table>
+          </div>
+
+          <!-- Totais -->
+          <div class="mt-6 flex justify-end">
+            <div class="w-64 space-y-2 text-sm">
+              <div class="flex justify-between text-slate-600">
+                <span>Subtotal:</span>
+                <span id="prev-subtotal" class="font-medium">R$ 0,00</span>
+              </div>
+              <div id="linha-desconto" class="flex justify-between text-emerald-600 hidden">
+                <span>Desconto:</span>
+                <span id="prev-desconto" class="font-medium">- R$ 0,00</span>
+              </div>
+              <div id="pdf-total-box" class="flex justify-between items-center bg-slate-900 text-white px-4 py-3 rounded-lg font-bold text-base">
+                <span>TOTAL:</span>
+                <span id="prev-total">R$ 0,00</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- Condições e Pix -->
+          <div class="mt-8 grid grid-cols-2 gap-4 pt-6 border-t border-slate-200">
+            <div class="bg-slate-50 p-3.5 rounded-lg border border-slate-200">
+              <p class="text-[11px] font-bold uppercase tracking-wider text-slate-400">Pagamento</p>
+              <p id="prev-pagamento" class="text-xs font-semibold text-slate-800 mt-1">Pix / Cartão / Dinheiro</p>
+              <p id="prev-pix-box" class="text-xs text-emerald-700 font-bold mt-2 hidden">
+                Chave Pix: <span id="prev-pix" class="font-mono font-normal text-slate-800"></span>
+              </p>
+            </div>
+            <div class="bg-slate-50 p-3.5 rounded-lg border border-slate-200">
+              <p class="text-[11px] font-bold uppercase tracking-wider text-slate-400">Observações</p>
+              <p id="prev-obs" class="text-xs text-slate-600 mt-1">Documento válido conforme condições acima.</p>
+            </div>
+          </div>
+
+          <!-- Assinaturas -->
+          <div class="mt-16 pt-6 flex justify-between items-end text-center text-xs text-slate-500">
+            <div class="w-56 border-t border-slate-400 pt-2">
+              <p id="prev-assinatura-emissor" class="font-semibold text-slate-700">Responsável</p>
+              <p>Emissor</p>
+            </div>
+            <div class="w-56 border-t border-slate-400 pt-2">
+              <p id="prev-assinatura-cliente" class="font-semibold text-slate-700">Cliente</p>
+              <p>Assinatura / De acordo</p>
+            </div>
+          </div>
+
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    let tipoDocAtual = 'ORÇAMENTO';
+    let totalCalculadoTexto = 'R$ 0,00';
+    let itens = [
+      { desc: 'Execução de serviço especializado', qtd: 1, valor: 250.00 },
+      { desc: 'Materiais e insumos', qtd: 1, valor: 80.00 }
+    ];
+
+    function parseValorBR(str) {
+      if (!str) return NaN;
+      let limpo = String(str).replace(/r\$/gi, '').replace(/reais/gi, '').trim();
+      if (limpo.includes(',') && limpo.includes('.')) {
+        limpo = limpo.replace(/\./g, '').replace(',', '.');
+      } else if (limpo.includes(',')) {
+        limpo = limpo.replace(',', '.');
+      }
+      return parseFloat(limpo);
+    }
+
+    function preencherExemplo() {
+      document.getElementById('texto-livre').value =
+        'cliente bruno costa 51999887766 troca de disjuntor 180, 2 tomadas de 45 cada, cabo 110, desconto 20, prazo 10 dias, obs: garantia de 90 dias';
+      interpretarTextoLivre();
+    }
+
+    function interpretarTextoLivre() {
+      const bruto = document.getElementById('texto-livre').value.trim();
+      if (!bruto) return;
+
+      let trabalho = bruto;
+
+      const obsMatch = trabalho.match(/(?:obs(?:erva(?:ção|cao)?)?)\s*:?\s*(.+)$/i);
+      if (obsMatch) {
+        const obsLimpa = obsMatch[1].trim();
+        if (obsLimpa) {
+          document.getElementById('doc-obs').value = obsLimpa.charAt(0).toUpperCase() + obsLimpa.slice(1);
+        }
+        trabalho = trabalho.slice(0, obsMatch.index).trim();
+      }
+
+      const prazoMatch = trabalho.match(/(?:prazo|validade)\s*(?:de\s*)?(\d+\s*(?:dias?|semanas?|meses?))/i);
+      if (prazoMatch) {
+        document.getElementById('doc-validade').value = prazoMatch[1].trim();
+        trabalho = trabalho.replace(prazoMatch[0], ' ');
+      }
+
+      const telMatch = trabalho.match(/(?:tel(?:efone)?|fone|whats(?:app)?|cel(?:ular)?|zap)?\s*:?\s*(\(?\d{2}\)?\s*9?\d{4}[-\s]?\d{4})/i);
+      if (telMatch) {
+        document.getElementById('cliente-tel').value = telMatch[1].trim();
+        trabalho = trabalho.replace(telMatch[0], ' ');
+      }
+
+      let descontoPercentual = 0;
+      let descontoFixo = 0;
+      const descPercMatch = trabalho.match(/(?:desconto|desc\.?|abatimento)\s*(?:de\s*)?(\d+(?:[.,]\d{1,2})?)\s*%/i);
+      const descValMatch = trabalho.match(/(?:desconto|desc\.?|abatimento)\s*(?:de\s*)?(?:r\$\s*)?(\d+(?:[.,]\d{1,2})?)/i);
+
+      if (descPercMatch) {
+        descontoPercentual = parseValorBR(descPercMatch[1]) || 0;
+        trabalho = trabalho.replace(descPercMatch[0], ' ');
+      } else if (descValMatch) {
+        descontoFixo = parseValorBR(descValMatch[1]) || 0;
+        trabalho = trabalho.replace(descValMatch[0], ' ');
+      }
+
+      const cliMatch = trabalho.match(/(?:orçamento\s+(?:para|de)|orcamento\s+(?:para|de)|cliente|para|sr\.?|sra\.?)\s+([a-zA-ZÀ-ÿ]+(?:\s+[a-zA-ZÀ-ÿ]+){0,2})(?=\s+(?:tel|fone|whats|zap|r\$|\d+|troca|instalacao|instalação|servico|serviço|mao|mão|item|itens|desconto|desc|prazo|validade|cabo|tomada|disjuntor|pintura|manutencao|manutenção)\b|,|;|$)/i);
+      if (cliMatch) {
+        const nomeFormatado = cliMatch[1].trim().replace(/\b\w/g, l => l.toUpperCase());
+        document.getElementById('cliente-nome').value = nomeFormatado;
+        trabalho = trabalho.replace(cliMatch[0], ' ');
+      }
+
+      const partes = trabalho
+        .replace(/\r?\n/g, ';')
+        .split(/\s*;\s*|\s*,\s*|\s+\+\s+|\s+e\s+(?=(?:\d+\s*(?:x|un|und|unid|unidades|peças|pecas|horas|hrs|m²|m2)?\s+)?(?:r\$\s*)?\d+)/i)
+        .map(p => p.trim())
+        .filter(p => p.length > 1);
+
+      const novosItens = [];
+
+      partes.forEach(parte => {
+        if (/^(?:pagamento|pagto|via\s+pix|no\s+pix|dinheiro|cartão|cartao|parcelado)/i.test(parte) && !/\d/.test(parte)) {
+          return;
+        }
+
+        let qtd = 1;
+        let textoParte = parte;
+
+        const qtdInicio = textoParte.match(/^(?:qtd\s*)?(\d+(?:[.,]\d+)?)\s*(?:x|un|und|unid|unidades|peças|pecas|horas|hrs|m²|m2|m\b)?\s+/i);
+        if (qtdInicio) {
+          const q = parseValorBR(qtdInicio[1]);
+          if (!isNaN(q) && q > 0 && q < 10000) {
+            qtd = q;
+            textoParte = textoParte.slice(qtdInicio[0].length).trim();
+          }
+        }
+
+        let valor = 0;
+        const valMatch = textoParte.match(/(?:r\$\s*|valor\s*(?:de\s*)?|de\s*)?(\d+(?:[.,]\d{1,2})?)\s*(?:cada|unit(?:ário|ario)?|reais)?$/i);
+        if (valMatch) {
+          const v = parseValorBR(valMatch[1]);
+          if (!isNaN(v)) {
+            valor = v;
+            textoParte = textoParte.slice(0, valMatch.index).trim();
+          }
+        }
+
+        textoParte = textoParte
+          .replace(/^(?:orçamento|orcamento|serviço|servico|item|de|do|da|dos|das|por|com|no|na)\s+/i, '')
+          .replace(/\s+(?:de|por|no valor de|no valor|a|ao)$/i, '')
+          .trim();
+
+        if (textoParte || valor > 0) {
+          novosItens.push({
+            desc: textoParte ? textoParte.charAt(0).toUpperCase() + textoParte.slice(1) : 'Serviço / Item',
+            qtd: qtd,
+            valor: valor
+          });
+        }
+      });
+
+      if (novosItens.length > 0) {
+        itens = novosItens;
+        renderizarFormItens();
+      }
+
+      const subtotalAtual = itens.reduce((acc, it) => acc + (it.qtd * it.valor), 0);
+      if (descontoPercentual > 0) {
+        document.getElementById('doc-desconto').value = ((subtotalAtual * descontoPercentual) / 100).toFixed(2);
+      } else {
+        document.getElementById('doc-desconto').value = descontoFixo;
+      }
+
+      atualizarPreview();
+
+      const status = document.getElementById('status-texto');
+      status.classList.remove('hidden');
+      setTimeout(() => status.classList.add('hidden'), 2500);
+    }
+
+    function formatarMoeda(v) {
+      return v.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+    }
+
+    function setDataHoje() {
+      document.getElementById('prev-data').innerText = 'Data: ' + new Date().toLocaleDateString('pt-BR');
+    }
+
+    function setTipoDoc(tipo) {
+      tipoDocAtual = tipo;
+      const btnOrc = document.getElementById('btn-orcamento');
+      const btnRec = document.getElementById('btn-recibo');
+      if (tipo === 'ORÇAMENTO') {
+        btnOrc.className = 'py-2.5 px-3 rounded-lg font-semibold text-sm bg-slate-900 text-white transition';
+        btnRec.className = 'py-2.5 px-3 rounded-lg font-semibold text-sm bg-slate-100 text-slate-600 hover:bg-slate-200 transition';
+      } else {
+        btnRec.className = 'py-2.5 px-3 rounded-lg font-semibold text-sm bg-slate-900 text-white transition';
+        btnOrc.className = 'py-2.5 px-3 rounded-lg font-semibold text-sm bg-slate-100 text-slate-600 hover:bg-slate-200 transition';
+      }
+      atualizarPreview();
+    }
+
+    function setCor(hex) {
+      document.getElementById('pdf-header').style.borderColor = hex;
+      document.getElementById('prev-tipo-badge').style.backgroundColor = hex;
+      document.getElementById('pdf-table-head').style.backgroundColor = hex;
+      document.getElementById('pdf-total-box').style.backgroundColor = hex;
+    }
+
+    function renderizarFormItens() {
+      const container = document.getElementById('lista-itens-form');
+      container.innerHTML = '';
+      itens.forEach((item, index) => {
+        container.innerHTML += `
+          <div class="p-3 bg-slate-50 rounded-lg border border-slate-200 space-y-2">
+            <div class="flex justify-between items-center">
+              <span class="text-[11px] font-bold text-slate-400">Item ${index + 1}</span>
+              ${itens.length > 1 ? `<button type="button" onclick="removerItem(${index})" class="text-xs text-red-500 hover:underline">Remover</button>` : ''}
+            </div>
+            <input type="text" value="${item.desc}" placeholder="Descrição" oninput="editarItem(${index}, 'desc', this.value)" class="w-full px-2.5 py-1.5 text-sm border border-slate-300 rounded bg-white">
+            <div class="grid grid-cols-2 gap-2">
+              <div>
+                <label class="block text-[11px] text-slate-500">Qtd</label>
+                <input type="number" value="${item.qtd}" min="0.1" step="any" oninput="editarItem(${index}, 'qtd', parseFloat(this.value) || 0)" class="w-full px-2.5 py-1.5 text-sm border border-slate-300 rounded bg-white">
+              </div>
+              <div>
+                <label class="block text-[11px] text-slate-500">Valor Unit. (R$)</label>
+                <input type="number" value="${item.valor}" min="0" step="0.01" oninput="editarItem(${index}, 'valor', parseFloat(this.value) || 0)" class="w-full px-2.5 py-1.5 text-sm border border-slate-300 rounded bg-white">
+              </div>
+            </div>
+          </div>
+        `;
+      });
+    }
+
+    function adicionarItem() {
+      itens.push({ desc: 'Novo serviço / produto', qtd: 1, valor: 0 });
+      renderizarFormItens();
+      atualizarPreview();
+    }
+
+    function removerItem(index) {
+      itens.splice(index, 1);
+      renderizarFormItens();
+      atualizarPreview();
+    }
+
+    function editarItem(index, campo, valor) {
+      itens[index][campo] = valor;
+      atualizarPreview();
+    }
+
+    function carregarLogo(event) {
+      const file = event.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = function(e) {
+        const img = document.getElementById('prev-logo');
+        img.src = e.target.result;
+        img.classList.remove('hidden');
+        document.getElementById('btn-remover-logo').classList.remove('hidden');
+        localStorage.setItem('orcafacil_logo', e.target.result);
+      };
+      reader.readAsDataURL(file);
+    }
+
+    function removerLogo() {
+      localStorage.removeItem('orcafacil_logo');
+      document.getElementById('prev-logo').classList.add('hidden');
+      document.getElementById('btn-remover-logo').classList.add('hidden');
+      document.getElementById('emissor-logo').value = '';
+    }
+
+    function atualizarPreview() {
+      const emissorNome = document.getElementById('emissor-nome').value || 'Sua Empresa / Nome';
+      const emissorDoc = document.getElementById('emissor-doc').value;
+      const emissorTel = document.getElementById('emissor-tel').value;
+      const emissorPix = document.getElementById('emissor-pix').value;
+
+      document.getElementById('prev-tipo-badge').innerText = tipoDocAtual;
+      document.getElementById('prev-numero').innerText = document.getElementById('doc-numero').value || '#001';
+      document.getElementById('prev-emissor-nome').innerText = emissorNome;
+      document.getElementById('prev-assinatura-emissor').innerText = emissorNome;
+      document.getElementById('prev-emissor-doc').innerText = emissorDoc ? `CPF/CNPJ: ${emissorDoc}` : '';
+      document.getElementById('prev-emissor-tel').innerText = emissorTel ? `WhatsApp: ${emissorTel}` : '';
+
+      const clienteNome = document.getElementById('cliente-nome').value || 'Nome do Cliente';
+      const clienteTel = document.getElementById('cliente-tel').value;
+      document.getElementById('prev-cliente-nome').innerText = clienteNome;
+      document.getElementById('prev-assinatura-cliente').innerText = clienteNome;
+      document.getElementById('prev-cliente-tel').innerText = clienteTel ? `Tel: ${clienteTel}` : '';
+      document.getElementById('prev-validade').innerText = document.getElementById('doc-validade').value || '7 dias';
+
+      const pixBox = document.getElementById('prev-pix-box');
+      if (emissorPix.trim() !== '') {
+        document.getElementById('prev-pix').innerText = emissorPix;
+        pixBox.classList.remove('hidden');
+      } else {
+        pixBox.classList.add('hidden');
+      }
+
+      document.getElementById('prev-pagamento').innerText = document.getElementById('doc-pagamento').value || 'A combinar';
+      document.getElementById('prev-obs').innerText = document.getElementById('doc-obs').value || 'Documento válido conforme condições acima.';
+
+      const tbody = document.getElementById('prev-tabela-itens');
+      tbody.innerHTML = '';
+      let subtotal = 0;
+
+      itens.forEach(item => {
+        const totalItem = item.qtd * item.valor;
+        subtotal += totalItem;
+        tbody.innerHTML += `
+          <tr>
+            <td class="py-3 px-3 text-slate-800 font-medium">${item.desc || 'Item'}</td>
+            <td class="py-3 px-3 text-center text-slate-600">${item.qtd}</td>
+            <td class="py-3 px-3 text-right text-slate-600">${formatarMoeda(item.valor)}</td>
+            <td class="py-3 px-3 text-right font-semibold text-slate-900">${formatarMoeda(totalItem)}</td>
+          </tr>
+        `;
+      });
+
+      const desconto = parseFloat(document.getElementById('doc-desconto').value) || 0;
+      const totalFinal = Math.max(0, subtotal - desconto);
+      totalCalculadoTexto = formatarMoeda(totalFinal);
+
+      document.getElementById('prev-subtotal').innerText = formatarMoeda(subtotal);
+      if (desconto > 0) {
+        document.getElementById('linha-desconto').classList.remove('hidden');
+        document.getElementById('prev-desconto').innerText = '- ' + formatarMoeda(desconto);
+      } else {
+        document.getElementById('linha-desconto').classList.add('hidden');
+      }
+      document.getElementById('prev-total').innerText = totalCalculadoTexto;
+    }
+
+    function salvarDadosEmpresa() {
+      const dados = {
+        nome: document.getElementById('emissor-nome').value,
+        doc: document.getElementById('emissor-doc').value,
+        tel: document.getElementById('emissor-tel').value,
+        pix: document.getElementById('emissor-pix').value
+      };
+      localStorage.setItem('orcafacil_emissor', JSON.stringify(dados));
+      const status = document.getElementById('status-salvo');
+      status.classList.remove('hidden');
+      setTimeout(() => status.classList.add('hidden'), 2500);
+    }
+
+    function carregarDadosSalvos() {
+      const salvos = localStorage.getItem('orcafacil_emissor');
+      if (salvos) {
+        const dados = JSON.parse(salvos);
+        document.getElementById('emissor-nome').value = dados.nome || '';
+        document.getElementById('emissor-doc').value = dados.doc || '';
+        document.getElementById('emissor-tel').value = dados.tel || '';
+        document.getElementById('emissor-pix').value = dados.pix || '';
+      }
+      const logoSalva = localStorage.getItem('orcafacil_logo');
+      if (logoSalva) {
+        const img = document.getElementById('prev-logo');
+        img.src = logoSalva;
+        img.classList.remove('hidden');
+        document.getElementById('btn-remover-logo').classList.remove('hidden');
+      }
+    }
+
+    function gerarPDF() {
+      const elemento = document.getElementById('documento-pdf');
+      const nomeCliente = (document.getElementById('cliente-nome').value || 'cliente').toLowerCase().replace(/\s+/g, '-');
+      const numDoc = (document.getElementById('doc-numero').value || '001').replace('#', '');
+      const opcoes = {
+        margin: 0,
+        filename: `${tipoDocAtual.toLowerCase()}-${numDoc}-${nomeCliente}.pdf`,
+        image: { type: 'jpeg', quality: 0.98 },
+        html2canvas: { scale: 2, useCORS: true },
+        jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' }
+      };
+      html2pdf().set(opcoes).from(elemento).save();
+    }
+
+    function enviarWhatsApp() {
+      const telBruto = document.getElementById('cliente-tel').value.replace(/\D/g, '');
+      const clienteNome = document.getElementById('cliente-nome').value || 'Cliente';
+      const emissorNome = document.getElementById('emissor-nome').value || 'Nossa Equipe';
+      const numDoc = document.getElementById('doc-numero').value || '#001';
+      const validade = document.getElementById('doc-validade').value || '7 dias';
+
+      const msg = `Olá, *${clienteNome}*! Segue o resumo do seu *${tipoDocAtual} (${numDoc})* preparado por *${emissorNome}*:%0A%0A` +
+                  `💰 *Valor Total:* ${totalCalculadoTexto}%0A` +
+                  `⏳ *Validade/Prazo:* ${validade}%0A%0A` +
+                  `Estou enviando o documento completo em PDF logo abaixo. Qualquer dúvida, fico à disposição!`;
+
+      const url = telBruto.length >= 10
+        ? `https://wa.me/55${telBruto}?text=${msg}`
+        : `https://wa.me/?text=${msg}`;
+      window.open(url, '_blank');
+    }
+
+    setDataHoje();
+    carregarDadosSalvos();
+    renderizarFormItens();
+    atualizarPreview();
+  </script>
+</body>
+</html>
